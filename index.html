@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>บัญชีรายรับ-รายจ่าย</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="รายรับรายจ่าย">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--pri:#0f766e;--pri2:#14b8a6;--bg:#f3f6f6;--card:#fff;--tx:#1f2933;--mut:#6b7780;--bd:#dfe6e6;--red:#c2410c;--ok:#15803d;--warn:#b45309}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:'Sarabun',system-ui,sans-serif;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:19px;margin:0;font-weight:700}
+header small{opacity:.85}
+main{padding:12px 12px calc(90px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;background:none;padding:8px 0 10px;font:inherit;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--pri);font-weight:700}
+.page{display:none}.page.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pri2);border-color:transparent}
+.amount{font-size:28px;font-weight:700;text-align:right}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.seg{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:11px 4px;font:inherit;color:var(--tx)}
+.seg button.on{background:var(--pri);color:#fff;font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:12px 14px;font:inherit;font-weight:600;background:var(--pri);color:#fff;cursor:pointer}
+.btn.sec{background:#e6f4f2;color:var(--pri)}
+.btn.ghost{background:none;color:var(--pri);padding:6px 8px}
+.btn.red{background:#fdecea;color:var(--red)}
+.btn.block{width:100%;padding:15px;font-size:17px}
+.btn:disabled{opacity:.5}
+.shots{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.shot{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;background:#eee;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut)}
+.shot img{width:100%;height:100%;object-fit:cover}
+.shot button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1}
+.need{color:var(--red);font-size:13px;margin-top:6px}
+.hint{font-size:13px;color:var(--mut)}
+.item{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--bd)}
+.item:last-child{border-bottom:0}
+.item .l{min-width:0}.item .r{text-align:right;white-space:nowrap}
+.item b{display:block;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;background:#eef2f2;color:var(--mut);margin:2px 3px 0 0}
+.tag.biz{background:#e0f2fe;color:#0369a1}.tag.ded{background:#ecfccb;color:#3f6212}.tag.no{background:#fff1e6;color:var(--warn)}.tag.x{background:#fde2e2;color:var(--red)}
+.links a{font-size:13px;color:var(--pri);margin-left:8px;text-decoration:none}
+.big{font-size:26px;font-weight:700}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:#f6faf9;border-radius:10px;padding:10px}.kpi small{color:var(--mut);display:block}.kpi b{font-size:18px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
+.bars div{flex:1;background:var(--pri2);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.bars-l{display:flex;gap:4px;font-size:10px;color:var(--mut)}.bars-l span{flex:1;text-align:center}
+.hbar{height:8px;background:#e6f4f2;border-radius:4px;overflow:hidden;margin-top:3px}.hbar i{display:block;height:100%;background:var(--pri2)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
+.inc-row{border:1px solid var(--bd);border-radius:10px;padding:8px;margin-bottom:8px}
+.result{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff}
+.result small{opacity:.85}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f2933;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90%;display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:30}
+.overlay .box{background:#fff;border-radius:14px;padding:22px;width:86%;max-width:380px;text-align:center}
+.spin{width:36px;height:36px;border:4px solid #d1e7e4;border-top-color:var(--pri);border-radius:50%;animation:s 1s linear infinite;margin:0 auto 10px}
+@keyframes s{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+.login{position:fixed;inset:0;z-index:40;background:linear-gradient(160deg,#0f766e,#14b8a6);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+.login h1{font-size:26px;margin:14px 0 6px}.login p{opacity:.92;max-width:360px;line-height:1.55}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f2933;border:0;border-radius:12px;padding:14px 22px;font:inherit;font-weight:700;font-size:17px;margin-top:18px}
+.login small{opacity:.85;margin-top:18px;max-width:360px;line-height:1.5}
+.login a{color:#fff}
+#sync{font-size:12px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <img src="icons/icon-192.png" width="88" height="88" style="border-radius:20px" alt="">
+  <h1>บัญชีรายรับ-รายจ่าย</h1>
+  <p>ถ่ายรูปใบเสร็จ แนบสลิป ออกใบสำคัญจ่ายอัตโนมัติ สรุปรายรับ-รายจ่าย และประมาณการภาษี</p>
+  <button class="gbtn" onclick="signIn()"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>เข้าสู่ระบบด้วย Google</button>
+  <small>ข้อมูลของคุณเก็บใน Google Drive ของคุณเองเท่านั้น แอปเข้าถึงได้เฉพาะไฟล์ที่แอปสร้าง ผู้สร้างแอปและผู้ใช้คนอื่นมองไม่เห็นข้อมูลของคุณ · <a href="privacy.html">นโยบายความเป็นส่วนตัว</a></small>
+</div>
+
+<header>
+  <div><h1>บัญชีรายรับ-รายจ่าย</h1><small id="ownerName"></small></div>
+  <button class="btn ghost" style="color:#fff;flex-direction:column;gap:0" onclick="sync()"><span id="sync"></span></button>
+</header>
+
+<main>
+<!-- ============ บันทึก ============ -->
+<section class="page on" id="p-add">
+  <div class="card">
+    <label>จำนวนเงิน (บาท)</label>
+    <input id="f-amount" class="amount" inputmode="decimal" placeholder="0.00">
+    <div class="row">
+      <div><label>วันที่จ่าย</label><input id="f-date" type="date"></div>
+      <div><label>หมวดหมู่</label><select id="f-category"></select></div>
+    </div>
+    <label>รายการ</label>
+    <input id="f-desc" placeholder="เช่น ค่าน้ำมันรถ, ซื้อปูน 10 ถุง">
+    <label>จ่ายให้ (ร้านค้า/ผู้รับเงิน)</label>
+    <input id="f-payee" placeholder="เช่น ปตท. สาขา..." list="payees">
+    <datalist id="payees"></datalist>
+  </div>
+
+  <div class="card">
+    <label style="margin-top:0">ประเภทการใช้</label>
+    <div class="seg" id="seg-purpose"><button data-v="ส่วนตัว" class="on">ส่วนตัว</button><button data-v="ธุรกิจ">ธุรกิจ</button></div>
+    <label>ใช้ลดหย่อนภาษี</label>
+    <select id="f-ded"><option value="">— ไม่ใช่รายการลดหย่อน —</option></select>
+  </div>
+
+  <div class="card">
+    <h2>📄 ใบเสร็จ / หลักฐาน</h2>
+    <select id="f-doctype">
+      <option>ใบเสร็จรับเงิน</option>
+      <option>ใบกำกับภาษีเต็มรูป</option>
+      <option>e-Tax Invoice / e-Receipt</option>
+      <option>บิลเงินสด</option>
+      <option>ไม่มีใบเสร็จ</option>
+    </select>
+    <div id="vat-wrap" class="hidden"><label>ภาษีมูลค่าเพิ่ม (VAT) ในใบนี้</label><input id="f-vat" inputmode="decimal" placeholder="0.00"></div>
+    <div id="rec-wrap">
+      <div class="row" style="margin-top:10px">
+        <button class="btn sec" onclick="pick('rec',true)">📷 ถ่ายใบเสร็จ</button>
+        <button class="btn sec" onclick="pick('rec',false)">🖼️ เลือกรูป/PDF</button>
+      </div>
+      <div class="shots" id="shots-rec"></div>
+    </div>
+    <p class="hint" id="norec-hint" style="display:none">ใบสำคัญจ่ายจะมีข้อความรับรองการจ่ายแทนใบเสร็จ — ให้ผู้รับเงินเซ็นรับในใบสำคัญจ่ายถ้าทำได้</p>
+  </div>
+
+  <div class="card">
+    <h2>💳 การชำระเงิน</h2>
+    <div class="seg" id="seg-method"><button data-v="เงินสด" class="on">เงินสด</button><button data-v="โอน">โอน</button><button data-v="บัตร">บัตร</button></div>
+    <label>จ่ายจากบัญชี/กระเป๋า</label>
+    <select id="f-account"></select>
+    <div id="slip-wrap" class="hidden">
+      <div class="row" style="margin-top:10px">
+        <button class="btn sec" onclick="pick('slip',false)">🧾 แนบสลิปโอน</button>
+        <button class="btn sec" onclick="pick('slip',true)">📷 ถ่ายสลิป</button>
+      </div>
+      <div class="shots" id="shots-slip"></div>
+      <div class="need" id="slip-need">* ชำระแบบโอน ต้องแนบสลิป</div>
+    </div>
+    <label>หมายเหตุ</label>
+    <textarea id="f-note" rows="2"></textarea>
+  </div>
+
+  <button class="btn block" id="btn-save" onclick="saveExpense()">บันทึก + ออกใบสำคัญจ่าย</button>
+  <input type="file" id="file-cam" accept="image/*" capture="environment" class="hidden">
+  <input type="file" id="file-gal" accept="image/*,application/pdf" multiple class="hidden">
+</section>
+
+<!-- ============ รายรับ ============ -->
+<section class="page" id="p-inc">
+  <div class="card">
+    <label style="margin-top:0">ประเภทรายรับ</label>
+    <select id="i-type"></select>
+    <label>จำนวนเงินได้ (ก่อนหักภาษี/ประกันสังคม)</label>
+    <input id="i-amount" class="amount" inputmode="decimal" placeholder="0.00">
+    <div class="row">
+      <div><label>วันที่รับ</label><input id="i-date" type="date"></div>
+      <div><label>รับเข้าบัญชี</label><select id="i-account"></select></div>
+    </div>
+    <label>ผู้จ่ายเงิน</label><input id="i-payer" placeholder="เช่น ชื่อบริษัท / ผู้ซื้อที่ดิน">
+    <label>รายการ</label><input id="i-desc" placeholder="เช่น เงินเดือน พ.ย. 69">
+    <label>ภาษีถูกหัก ณ ที่จ่าย</label><input id="i-wht" inputmode="decimal" placeholder="0.00">
+    <div id="i-salary">
+      <div class="row">
+        <div><label>ประกันสังคมที่ถูกหัก</label><input id="i-sso" inputmode="decimal" placeholder="0.00"></div>
+        <div><label>กองทุนสำรองเลี้ยงชีพ</label><input id="i-pvd" inputmode="decimal" placeholder="0.00"></div>
+      </div>
+      <p class="hint">ประกันสังคม/กองทุนสำรองฯ จะถูกนำไปลดหย่อนในหน้าภาษีให้อัตโนมัติ · บันทึกทีละเดือน หรือบันทึกยอดทั้งปีตามหนังสือรับรอง 50 ทวิ ครั้งเดียวก็ได้</p>
+    </div>
+  </div>
+
+  <div class="card hidden" id="i-land">
+    <h2>🏡 ข้อมูลการขายอสังหาริมทรัพย์</h2>
+    <div class="row">
+      <div><label>ได้มาโดย</label><select id="l-acq"><option>ซื้อ/ได้มาทางอื่น</option><option>มรดก/ให้</option></select></div>
+      <div><label>ถือครองกี่ปี</label><input id="l-years" type="number" min="1" value="1"></div>
+    </div>
+    <div class="row">
+      <div><label>ราคาขายจริง</label><input id="l-price" inputmode="decimal"></div>
+      <div><label>ราคาประเมินทุนทรัพย์</label><input id="l-appr" inputmode="decimal"></div>
+    </div>
+    <p class="hint">ช่อง "จำนวนเงินได้" ด้านบนให้ใส่ <b>ราคาประเมินทุนทรัพย์</b> (ฐานที่สำนักงานที่ดินใช้คิดภาษี) · ช่อง "ภาษีถูกหัก ณ ที่จ่าย" ใส่ภาษีเงินได้ตามใบเสร็จสำนักงานที่ดิน</p>
+    <div class="row">
+      <div><label>ภาษีธุรกิจเฉพาะ/อากรแสตมป์</label><input id="l-other" inputmode="decimal" placeholder="0.00"></div>
+      <div><label>ค่าธรรมเนียมโอน (ส่วนผู้ขาย)</label><input id="l-fee" inputmode="decimal" placeholder="0.00"></div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="i-opt-card">
+    <h2>ทางเลือกการเสียภาษีปลายปี</h2>
+    <div class="seg" id="seg-opt"><button data-v="แยก" class="on">แยกเสีย (ไม่นำมารวม)</button><button data-v="รวม">นำมารวมยื่นปลายปี</button></div>
+    <p class="hint" id="i-opt-hint"></p>
+  </div>
+
+  <div class="card">
+    <h2>📎 หลักฐาน</h2>
+    <p class="hint">เช่น 50 ทวิ, สลิปเงินเดือน, ใบเสร็จภาษีจากสำนักงานที่ดิน, สัญญาซื้อขาย</p>
+    <div class="row">
+      <button class="btn sec" onclick="pick('inc',true)">📷 ถ่ายรูป</button>
+      <button class="btn sec" onclick="pick('inc',false)">🖼️ เลือกรูป/PDF</button>
+    </div>
+    <div class="shots" id="shots-inc"></div>
+    <label>หมายเหตุ</label><textarea id="i-note" rows="2"></textarea>
+  </div>
+  <button class="btn block" id="btn-inc" onclick="saveIncome()">บันทึกรายรับ</button>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row"><select id="il-month"></select><select id="il-year"></select></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+      <span class="hint" id="il-count"></span><span class="big" id="il-total">0</span>
+    </div>
+    <div id="il-items"></div>
+  </div>
+</section>
+
+<!-- ============ รายการ ============ -->
+<section class="page" id="p-list">
+  <div class="card">
+    <div class="row">
+      <select id="l-month"></select>
+      <select id="l-year"></select>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+      <span class="hint" id="l-count"></span><span class="big" id="l-total">0</span>
+    </div>
+  </div>
+  <div class="card" id="l-items"><p class="hint">กำลังโหลด…</p></div>
+</section>
+
+<!-- ============ สรุป ============ -->
+<section class="page" id="p-sum">
+  <div class="card"><select id="s-year"></select></div>
+  <div id="s-body"></div>
+</section>
+
+<!-- ============ ภาษี ============ -->
+<section class="page" id="p-tax">
+  <div class="card">
+    <label style="margin-top:0">ปีภาษี</label><select id="t-year"></select>
+    <p class="hint">ประมาณการภาษีจากข้อมูลที่กรอก — รายการลดหย่อนที่บันทึกเป็นรายจ่ายในแอปจะดึงมาให้อัตโนมัติ ก่อนยื่นจริงให้ตรวจกับกรมสรรพากรอีกครั้ง</p>
+  </div>
+
+  <div class="card">
+    <h2>1) เงินได้ทั้งปี</h2>
+    <div id="t-incomes"></div>
+    <button class="btn sec" onclick="addIncome()">+ เพิ่มเงินได้</button>
+    <div id="t-expmethod"></div>
+  </div>
+
+  <div class="card">
+    <h2>2) ลดหย่อนส่วนตัวและครอบครัว</h2>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="checkbox" id="t-spouse" style="width:auto"> คู่สมรสไม่มีเงินได้</label>
+    <div class="row">
+      <div><label>บุตร (30,000/คน)</label><input id="t-child30" type="number" min="0" value="0"></div>
+      <div><label>บุตรคนที่ 2+ เกิดตั้งแต่ 2561 (60,000)</label><input id="t-child60" type="number" min="0" value="0"></div>
+    </div>
+    <div class="row">
+      <div><label>บิดามารดาอายุ 60+ (30,000/คน)</label><input id="t-parents" type="number" min="0" max="4" value="0"></div>
+      <div><label>อุปการะผู้พิการ (60,000/คน)</label><input id="t-disabled" type="number" min="0" value="0"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3) ลดหย่อนจากการออม ลงทุน ประกัน บริจาค</h2>
+    <p class="hint">ช่อง "จากแอป" = ยอดที่บันทึกเป็นรายจ่ายพร้อมรหัสลดหย่อนในปีนี้ · ช่อง "เพิ่มเอง" สำหรับรายการที่ไม่ได้บันทึกในแอป เช่น ประกันสังคมที่หักจากเงินเดือน</p>
+    <table id="t-ded"></table>
+  </div>
+
+  <div class="card result" id="t-result"></div>
+  <div class="card" id="t-detail"></div>
+  <button class="btn block" onclick="saveTax()">บันทึกข้อมูลภาษีปีนี้</button>
+</section>
+
+<!-- ============ ตั้งค่า ============ -->
+<section class="page" id="p-set">
+  <div class="card">
+    <h2>บัญชีของคุณ</h2>
+    <p>เข้าสู่ระบบด้วย <b id="c-email"></b></p>
+    <p class="hint">ข้อมูล รูปใบเสร็จ สลิป และใบสำคัญจ่าย เก็บใน Google Drive ของบัญชีนี้เท่านั้น แอปเห็นเฉพาะไฟล์ที่แอปสร้างเอง ไม่เห็นไฟล์อื่นใน Drive · ผู้สร้างแอปเข้าดูข้อมูลของคุณไม่ได้</p>
+    <div id="c-folder"></div>
+    <p class="hint" id="c-last" style="margin-top:8px"></p>
+    <div class="row" style="margin-top:8px"><button class="btn sec" onclick="sync()">🔄 ซิงก์ตอนนี้</button><button class="btn red" onclick="signOut()">ออกจากระบบ</button></div>
+  </div>
+  <div class="card">
+    <h2>ข้อมูลบนหัวใบสำคัญจ่าย</h2>
+    <label>ชื่อ (บุคคล/ร้าน)</label><input id="c-owner" placeholder="เช่น นายสมชาย ใจดี">
+    <label>ที่อยู่ (ไม่บังคับ)</label><input id="c-address">
+    <label>บัญชี/กระเป๋าเงินที่ใช้ (คั่นด้วยจุลภาค)</label><input id="c-accounts" placeholder="เงินสดในมือ, กสิกร-ส่วนตัว, กรุงไทย-ร้าน">
+  </div>
+  <div class="card">
+    <h2>หมวดหมู่รายจ่าย</h2>
+    <div id="c-cats"></div>
+    <button class="btn sec" onclick="addCategory()">+ เพิ่มหมวดหมู่</button>
+  </div>
+  <div class="card">
+    <h2>เพดานลดหย่อน (แก้ได้ตามประกาศแต่ละปี)</h2>
+    <table id="c-deds"></table>
+  </div>
+  <button class="btn block" onclick="saveSettings()">บันทึกการตั้งค่า</button>
+  <div class="card" style="margin-top:14px">
+    <h2>ส่งออกข้อมูล</h2>
+    <label>ปี</label><select id="c-year"></select>
+    <div class="row" style="margin-top:10px"><button class="btn sec" onclick="downloadCsv('exp')">⬇️ รายจ่าย CSV</button><button class="btn sec" onclick="downloadCsv('inc')">⬇️ รายรับ CSV</button></div>
+    <button class="btn sec" style="width:100%;margin-top:8px" onclick="exportSheet()">📊 สร้างเป็น Google Sheet ใน Drive</button>
+  </div>
+  <div class="card">
+    <h2>ติดตั้งเป็นแอปบนมือถือ</h2>
+    <p class="hint"><b>iPhone (Safari):</b> ปุ่มแชร์ ⬆️ → "เพิ่มไปยังหน้าจอโฮม"<br><b>Android (Chrome):</b> เมนู ⋮ → "ติดตั้งแอป"</p>
+    <p class="hint"><a href="privacy.html" target="_blank">นโยบายความเป็นส่วนตัว</a></p>
+  </div>
+</section>
+</main>
+
+<nav id="nav">
+  <button data-p="p-add" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>รายจ่าย</button>
+  <button data-p="p-inc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10l3-3 3 3"/></svg>รายรับ</button>
+  <button data-p="p-list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>รายการจ่าย</button>
+  <button data-p="p-sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>สรุป</button>
+  <button data-p="p-tax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h8"/></svg>ภาษี</button>
+  <button data-p="p-set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>ตั้งค่า</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div class="box" id="ov-box"></div></div>
+
+<script src="config.js"></script>
+<script src="tax.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
