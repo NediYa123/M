@@ -27,6 +27,7 @@ function INV(){
 function mergeInv(remote){
   if(!remote) return;
   const I = INV();
+  if(remote.opt && (!I.opt || (remote.opt.updatedAt||0) > (I.opt.updatedAt||0))) I.opt = remote.opt;
   for(const key of ['accounts','txs','prices']){
     for(const [id,rv] of Object.entries(remote[key]||{})){
       const lv = I[key][id];
@@ -34,10 +35,43 @@ function mergeInv(remote){
     }
   }
 }
-const invAccounts = () => Object.values(INV().accounts).sort((a,b)=>'BANKSTOCKFUND'.indexOf(a.kind)-'BANKSTOCKFUND'.indexOf(b.kind) || a.name.localeCompare(b.name,'th'));
-const invAcc = id => INV().accounts[id] || { id, name:'(ไม่พบบัญชี)', kind:'BANK' };
+/* ---------- เชื่อมกับหน้ารายรับ / รายจ่าย ----------
+ * บัญชีใน ตั้งค่า → "บัญชี/กระเป๋าเงินที่ใช้" = บัญชีธนาคาร/เงินสดในส่วนลงทุน (id = 'BK:'+ชื่อ)
+ * รายรับ (ยอดรับสุทธิ) = เงินเข้าบัญชีนั้น · รายจ่าย = เงินออกจากบัญชีนั้น · รายการที่ยกเลิกไม่นับ
+ */
+const BK = name => 'BK:'+name;
+const linkOn = () => !(INV().opt && INV().opt.linkApp===false);
+function linkedNames(){
+  const s=new Set(DB.settings.accounts||[]);
+  if(linkOn()) Object.values(DB.records).forEach(r=>{ if((r.kind==='inc'||r.kind==='exp') && r.account) s.add(r.account); });
+  return [...s];
+}
+function appFlows(){
+  if(!linkOn()) return [];
+  return Object.values(DB.records).filter(r=>(r.kind==='inc'||r.kind==='exp') && r.status!=='ยกเลิก' && r.account).map(r=>({
+    id:'APP:'+r.id, src:r.id, fromApp:r.kind, type:r.kind==='inc'?'DEPOSIT':'WITHDRAW', date:r.date, account:BK(r.account),
+    amount: Math.round((r.kind==='inc'?incNet(r):r.amount)*100)/100, note:r.description||'', createdAt:r.createdAt||0 }));
+}
+let _accCache=null;
+function invAccounts(){
+  if(_accCache) return _accCache;
+  const I=INV(), cfg=DB.settings.accounts||[];
+  const linked = linkedNames().map(n=>({ id:BK(n), name:n, kind:'BANK', linked:true, active:cfg.includes(n) }));
+  const own = Object.values(I.accounts).filter(a=>{
+    // ซ่อนบัญชีธนาคารตัวอย่างที่สร้างอัตโนมัติ ถ้ายังไม่เคยใช้ (ใช้บัญชีจากหน้าตั้งค่าแทน)
+    if(a.id==='BANK1' && a.updatedAt===1 && linked.length) return Object.values(I.txs).some(t=>!t.deleted&&(t.account==='BANK1'||t.toAccount==='BANK1'||t.cashAccount==='BANK1'));
+    return true;
+  });
+  return _accCache = linked.concat(own).sort((a,b)=>'BANKSTOCKFUND'.indexOf(a.kind)-'BANKSTOCKFUND'.indexOf(b.kind) || (b.linked?1:0)-(a.linked?1:0));
+}
+function invAcc(id){ return invAccounts().find(a=>a.id===id) || INV().accounts[id] || { id, name:String(id).replace(/^BK:/,'')||'(ไม่พบบัญชี)', kind:'BANK' }; }
+function defaultBank(){
+  const banks=invAccounts().filter(a=>a.kind==='BANK'&&a.active);
+  return banks.find(a=>!/สด/.test(a.name)) || banks[0];
+}
 function invRun(extra){
-  const I=INV(); const txs=Object.values(I.txs); if(extra) { const i=txs.findIndex(t=>t.id===extra.id); if(i>=0) txs[i]=extra; else txs.push(extra); }
+  _accCache=null; const I=INV(); const txs=Object.values(I.txs).concat(appFlows());
+  if(extra) { const i=txs.findIndex(t=>t.id===extra.id); if(i>=0) txs[i]=extra; else txs.push(extra); }
   return InvCalc.compute(invAccounts(), txs, I.prices, today());
 }
 
@@ -66,12 +100,12 @@ function renderInvOverview(){
       <div class="r"><b>${fmt(a.total)}</b>${a.holdings.length?`<span class="hint" style="${pcls(a.unrealized)}">${sgn(a.unrealized)}</span>`:''}</div></div>`).join('');
   const mix = T.totalValue>0 ? [['เงินสด',T.cash,'#94a3b8'],['หุ้น',T.stockValue,'#0f766e'],['กองทุน',T.fundValue,'#14b8a6']].filter(x=>x[1]>0) : [];
   $('inv-ov').innerHTML = `
-    <div class="card result"><small>มูลค่ารวม (เงินสด + หุ้น + กองทุน)</small><div class="big" style="font-size:32px">${fmt(T.totalValue)} ฿</div>
-      <small>กำไร/ขาดทุนรวม <b>${sgn(T.pl)} ฿ (${sgn(T.plPct)}%)</b> จากเงินลงทุนสุทธิ ${fmt(T.netInvested)}</small></div>
+    <div class="card result"><small>${linkOn()?'ทรัพย์สินรวม (เงินในบัญชี + หุ้น + กองทุน)':'มูลค่ารวม (เงินสด + หุ้น + กองทุน)'}</small><div class="big" style="font-size:32px">${fmt(T.totalValue)} ฿</div>
+      <small>กำไร/ขาดทุนจากการลงทุน <b>${sgn(T.pl)} ฿</b>${linkOn()?'':` (${sgn(T.plPct)}%) จากเงินลงทุนสุทธิ ${fmt(T.netInvested)}`}</small></div>
     ${mix.length?`<div class="card"><h2>สัดส่วน</h2><div style="display:flex;height:14px;border-radius:7px;overflow:hidden">${mix.map(([,v,c])=>`<i style="width:${v/T.totalValue*100}%;background:${c}"></i>`).join('')}</div>
       <div class="hint" style="margin-top:6px">${mix.map(([l,v,c])=>`<span style="color:${c}">●</span> ${l} ${(v/T.totalValue*100).toFixed(0)}%`).join(' &nbsp; ')}</div></div>`:''}
     <div class="card"><div class="kpis">
-      ${kpi('เงินสดคงเหลือ',fmt(T.cash))}${kpi('เงินลงทุนสุทธิ (ฝาก−ถอน)',fmt(T.netInvested))}
+      ${kpi('เงินสด/เงินในบัญชี',fmt(T.cash))}${linkOn()?kpi('เงินเข้า − เงินออกสุทธิ',fmt(T.netInvested)):kpi('เงินลงทุนสุทธิ (ฝาก−ถอน)',fmt(T.netInvested))}
       ${kpi('มูลค่าหุ้น',fmt(T.stockValue))}${kpi('มูลค่ากองทุน',fmt(T.fundValue))}
       ${kpi('กำไรที่ขายแล้ว',sgn(T.realized),pcls(T.realized))}${kpi('กำไรที่ยังไม่ขาย',sgn(T.unrealized),pcls(T.unrealized))}
       ${kpi('ปันผลรับ',fmt(T.dividend),'color:var(--ok)')}${kpi('ค่าธรรมเนียม',fmt(T.fees))}</div></div>
@@ -106,16 +140,20 @@ async function invAskPrice(sym){
 
 function renderInvTx(){
   const fa=$('inv-tx-a')?$('inv-tx-a').value:'', ft=$('inv-tx-t')?$('inv-tx-t').value:'', fy=$('inv-tx-y')?$('inv-tx-y').value:String(new Date().getFullYear());
-  const rows=INVR.txs.filter(t=>(!fa||t.account===fa||t.toAccount===fa||t.cashAccount===fa)&&(!ft||t.type===ft)&&(!fy||t.date.startsWith(fy))).reverse();
+  const rows=INVR.txs.filter(t=>(!fa||t.account===fa||t.toAccount===fa||t.cashAccount===fa)&&(!ft||(ft==='INV'?!t.fromApp:ft==='APP'?!!t.fromApp:t.type===ft))&&(!fy||t.date.startsWith(fy))).reverse();
   const real=rows.reduce((a,t)=>a+(t.realized||0),0);
   const years=[...new Set(INVR.txs.map(t=>t.date.slice(0,4)).concat(String(new Date().getFullYear())))].sort().reverse();
   $('inv-tx').innerHTML=`<div class="card"><div class="row">
       <select id="inv-tx-y" onchange="renderInvTx()"><option value="">ทุกปี</option>${years.map(y=>`<option value="${y}" ${y===fy?'selected':''}>พ.ศ. ${+y+543}</option>`).join('')}</select>
-      <select id="inv-tx-t" onchange="renderInvTx()"><option value="">ทุกประเภท</option>${Object.entries(INV_TYPES).map(([k,v])=>`<option value="${k}" ${k===ft?'selected':''}>${v.th}</option>`).join('')}</select></div>
+      <select id="inv-tx-t" onchange="renderInvTx()"><option value="">ทุกประเภท</option><option value="INV" ${ft==='INV'?'selected':''}>เฉพาะรายการลงทุน</option><option value="APP" ${ft==='APP'?'selected':''}>จากรายรับ-รายจ่าย</option>${Object.entries(INV_TYPES).map(([k,v])=>`<option value="${k}" ${k===ft?'selected':''}>${v.th}</option>`).join('')}</select></div>
       <select id="inv-tx-a" onchange="renderInvTx()" style="margin-top:8px"><option value="">ทุกบัญชี</option>${invAccounts().map(a=>`<option value="${esc(a.id)}" ${a.id===fa?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
       <p class="hint" style="margin:8px 0 0">${rows.length} รายการ${rows.some(t=>t.realized!=null)?` · กำไรจากการขาย <b style="${pcls(real)}">${sgn(real)}</b>`:''}</p></div>
     <div class="card">${rows.length?rows.map(t=>{
-      const ty=INV_TYPES[t.type], out=['WITHDRAW','BUY','FEE'].includes(t.type);
+      const out=['WITHDRAW','BUY','FEE'].includes(t.type);
+      if(t.fromApp) return `<div class="item"><div class="l"><span class="tag">${t.fromApp==='inc'?'💵 รายรับ':'🧾 รายจ่าย'}</span><span class="hint">${shortDate(t.date)} · ${esc(t.src)}</span>
+        <div style="font-size:14px">${esc(t.note)} · ${esc(invAcc(t.account).name)}</div><span class="hint">แก้ไข/ยกเลิกที่หน้า${t.fromApp==='inc'?'รายรับ':'รายการจ่าย'}</span></div>
+        <div class="r"><b style="${out?'color:var(--red)':'color:var(--ok)'}">${out?'−':'+'}${fmt(t.amount)}</b></div></div>`;
+      const ty=INV_TYPES[t.type];
       let d=esc(invAcc(t.account).name);
       if(t.type==='TRANSFER') d+=' → '+esc(invAcc(t.toAccount).name);
       if(t.type==='BUY'||t.type==='SELL') d=`<b style="display:inline">${esc(t.symbol)}</b> ${nq(t.qty)} @ ${nq(t.price)} · ${d}`;
@@ -167,7 +205,7 @@ function ivFillAccounts(){
 function ivDefaultCash(){
   // หุ้น: ใช้เงินในพอร์ตหุ้นเอง · กองทุน: ตัดเงินจากบัญชีธนาคารบัญชีแรก
   const a=invAcc($('iv-acc').value);
-  const bank=invAccounts().find(x=>x.kind==='BANK'&&x.active);
+  const bank=defaultBank();
   $('iv-cash').value = (a.kind==='FUND' && bank) ? bank.id : a.id;
 }
 function ivLayout(){
@@ -323,8 +361,8 @@ function ivQuick(){
     }
   } else {
     $('iv-amt').value=nums[0]||'';
-    if(type==='TRANSFER'){ const b=accOf('BANK'), p=accOf(fund?'FUND':'STOCK'); if(b) $('iv-acc').value=b.id; if(p) $('iv-to').value=p.id; }
-    if(type==='DEPOSIT'||type==='WITHDRAW'){ const b=accOf('BANK'); if(b) $('iv-acc').value=b.id; }
+    if(type==='TRANSFER'){ const b=defaultBank(), p=accOf(fund?'FUND':'STOCK'); if(b) $('iv-acc').value=b.id; if(p) $('iv-to').value=p.id; }
+    if(type==='DEPOSIT'||type==='WITHDRAW'){ const b=defaultBank(); if(b) $('iv-acc').value=b.id; }
   }
   if(note) $('iv-note').value=note;
   ivPreview();
@@ -336,9 +374,16 @@ function ivQuick(){
 /* ===================== บัญชีและราคา ===================== */
 function renderInvAcc(){
   const I=INV();
-  $('inv-acc').innerHTML=`<div class="card"><h2>บัญชีในส่วนลงทุน</h2>${invAccounts().map(a=>`<div class="item" onclick="invAccEdit('${esc(a.id)}')" style="cursor:pointer">
+  const cashOf=id=>{ const s=INVR&&INVR.accounts.find(x=>x.id===id); return s?fmt(s.cash):'-'; };
+  $('inv-acc').innerHTML=`<div class="card"><h2>เชื่อมกับรายรับ-รายจ่าย</h2>
+      <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--tx)"><input type="checkbox" style="width:22px;height:22px" ${linkOn()?'checked':''} onchange="invLinkToggle(this.checked)"> นำรายรับ (ยอดรับสุทธิ) และรายจ่าย มาคำนวณยอดเงินในบัญชี</label>
+      <p class="hint" style="margin:8px 0 0">บัญชีธนาคาร/เงินสด ใช้ชุดเดียวกับ ตั้งค่า → "บัญชี/กระเป๋าเงินที่ใช้" · ครั้งแรกให้บันทึก "ฝากเงินเข้า" เป็นยอดคงเหลือยกมาของแต่ละบัญชี</p></div>
+    <div class="card"><h2>บัญชีในส่วนลงทุน</h2>${invAccounts().map(a=>a.linked?`<div class="item" onclick="go('p-set')" style="cursor:pointer">
+      <div class="l"><b>${esc(a.name)}</b><span class="hint">${ACC_KIND.BANK} · เชื่อมกับรายรับ-รายจ่าย</span>${a.active?'':'<span class="tag">ไม่อยู่ในตั้งค่าแล้ว</span>'}</div>
+      <div class="r"><b>${cashOf(a.id)}</b><span class="hint">ชื่อแก้ที่ตั้งค่า</span></div></div>`
+      :`<div class="item" onclick="invAccEdit('${esc(a.id)}')" style="cursor:pointer">
       <div class="l"><b>${esc(a.name)}</b><span class="hint">${ACC_KIND[a.kind]}${a.kind==='STOCK'?` · ค่าคอม ${a.commission}% ขั้นต่ำ ${fmt(a.minFee)} + VAT`:''}</span>${a.active?'':'<span class="tag">ปิดใช้งาน</span>'}</div>
-      <div class="r hint">แก้ไข ›</div></div>`).join('')}
+      <div class="r"><b>${cashOf(a.id)}</b><span class="hint">แก้ไข ›</span></div></div>`).join('')}
     <button class="btn sec" style="width:100%;margin-top:8px" onclick="invAccEdit('')">+ เพิ่มบัญชี / พอร์ต</button></div>
     <div class="card hidden" id="ia-form"><h2 id="ia-title"></h2><input type="hidden" id="ia-id">
       <label>ชื่อ</label><input id="ia-name" placeholder="เช่น พอร์ต Streaming, บัญชีกองทุน บลจ.กสิกร">
@@ -348,6 +393,9 @@ function renderInvAcc(){
       <div class="row" style="margin-top:12px"><button class="btn" onclick="invAccSave()">บันทึก</button><button class="btn sec" onclick="$('ia-form').classList.add('hidden')">ยกเลิก</button></div></div>
     <div class="card"><h2>ราคาหุ้น / NAV ล่าสุด</h2>${Object.keys(I.prices).sort().map(s=>`<div class="item" onclick="invAskPrice('${esc(s)}')" style="cursor:pointer"><div class="l"><b>${esc(s)}</b><span class="hint">${shortDate(I.prices[s].date)}</span></div><div class="r">${nq(I.prices[s].price)}</div></div>`).join('')||'<p class="hint">ราคาจะถูกเพิ่มเมื่อบันทึกซื้อขาย</p>'}
       <p class="hint">ราคาที่ใช้คำนวณมูลค่าปัจจุบัน แตะเพื่ออัปเดต · ทุกครั้งที่บันทึกซื้อ/ขาย ระบบจะใช้ราคานั้นเป็นราคาล่าสุดให้</p></div>`;
+}
+async function invLinkToggle(on){
+  INV().opt={linkApp:!!on,updatedAt:now()}; markDirty(); await saveLocal(); renderInv(); sync();
 }
 function invAccEdit(id){
   const a=id?INV().accounts[id]:{kind:'STOCK',commission:0.157,minFee:50,active:true,name:''};
