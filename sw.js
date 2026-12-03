@@ -1,6 +1,6 @@
 // เก็บไฟล์ของแอปไว้ในเครื่อง เปิดได้แม้ไม่มีเน็ต (ข้อมูลผู้ใช้ไม่ได้ผ่าน service worker)
-const CACHE = 'expense-share-v1';
-const SHELL = ['./', './index.html', './app.js', './tax.js', './config.js', './vendor/jspdf.umd.min.js',
+const CACHE = 'expense-share-v2';
+const SHELL = ['./', './index.html', './app.js', './tax.js', './config.js', './invcalc.js', './invest.js', './pin.js', './vendor/jspdf.umd.min.js',
   './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './privacy.html'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

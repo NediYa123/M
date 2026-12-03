@@ -81,9 +81,35 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
 .login small{opacity:.85;margin-top:18px;max-width:360px;line-height:1.5}
 .login a{color:#fff}
 #sync{font-size:12px;opacity:.9}
+.hbtn{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:10px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;margin-left:6px}
+.hbtn svg{width:22px;height:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid3 button{border:1px solid var(--bd);background:#fff;border-radius:10px;padding:10px 2px;font:inherit;font-size:14px;color:var(--tx)}
+.grid3 button.on{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:600}
+.seg.small button{padding:9px 2px;font-size:14px}
+.item .r .hint{display:block}
+.preview{background:#f6faf9;border-radius:10px;padding:10px;margin-top:12px;font-size:14px;line-height:1.6}
+.pin{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#0f766e,#134e4a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.pin h2{font-size:20px;margin:12px 0 18px}
+#pin-dots{display:flex;gap:14px;margin-bottom:10px}#pin-dots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}#pin-dots i.on{background:#fff}
+#pin-msg{min-height:22px;font-size:14px;color:#fde68a}
+#pin-pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;margin-top:14px}
+#pin-pad button{width:76px;height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:28px}
+#pin-pad button:active{background:rgba(255,255,255,.3)}
+.pin .link{background:none;border:0;color:#fff;opacity:.85;font:inherit;font-size:14px;margin-top:18px;text-decoration:underline}
+body.pin-blur main,body.pin-blur header{filter:blur(14px)}
+body.pin-on{overflow:hidden}
 </style>
 </head>
 <body>
+<div class="pin" id="pin">
+  <img src="icons/icon-192.png" width="64" height="64" style="border-radius:16px" alt="">
+  <h2 id="pin-title">ใส่ PIN</h2>
+  <div id="pin-dots"></div><div id="pin-msg"></div>
+  <div id="pin-pad"></div>
+  <button class="link" onclick="pinForgot()">ลืม PIN</button>
+  <button class="link hidden" id="pin-cancel" onclick="pinHide()">ยกเลิก</button>
+</div>
 <div class="login" id="login">
   <img src="icons/icon-192.png" width="88" height="88" style="border-radius:20px" alt="">
   <h1>บัญชีรายรับ-รายจ่าย</h1>
@@ -94,7 +120,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
 
 <header>
   <div><h1>บัญชีรายรับ-รายจ่าย</h1><small id="ownerName"></small></div>
-  <button class="btn ghost" style="color:#fff;flex-direction:column;gap:0" onclick="sync()"><span id="sync"></span></button>
+  <div style="display:flex;align-items:center"><button class="btn ghost" style="color:#fff;flex-direction:column;gap:0" onclick="sync()"><span id="sync"></span></button>
+  <button class="hbtn" id="h-set" onclick="go('p-set')" aria-label="ตั้งค่า"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div>
 </header>
 
 <main>
@@ -254,7 +281,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
 <section class="page" id="p-tax">
   <div class="card">
     <label style="margin-top:0">ปีภาษี</label><select id="t-year"></select>
-    <p class="hint">ประมาณการภาษีจากข้อมูลที่กรอก — รายการลดหย่อนที่บันทึกเป็นรายจ่ายในแอปจะดึงมาให้อัตโนมัติ ก่อนยื่นจริงให้ตรวจกับกรมสรรพากรอีกครั้ง</p>
+    <p class="hint">ประมาณการภาษีจากข้อมูลที่กรอก — รายการลดหย่อนที่บันทึกเป็นรายจ่าย และยอดซื้อกองทุน RMF / ThaiESG ในหน้า "ลงทุน" จะดึงมาให้อัตโนมัติ ก่อนยื่นจริงให้ตรวจกับกรมสรรพากรอีกครั้ง</p>
   </div>
 
   <div class="card">
@@ -288,6 +315,47 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
   <button class="btn block" onclick="saveTax()">บันทึกข้อมูลภาษีปีนี้</button>
 </section>
 
+<!-- ============ ลงทุน ============ -->
+<section class="page" id="p-inv">
+  <div class="seg small" id="inv-seg" style="margin-bottom:12px;background:#fff"><button data-v="ov" class="on">ภาพรวม</button><button data-v="add">บันทึก</button><button data-v="hold">ที่ถือ</button><button data-v="tx">รายการ</button><button data-v="acc">บัญชี</button></div>
+  <div id="inv-ov"></div>
+  <div id="inv-add" class="hidden">
+    <div class="card">
+      <h2>⚡ พิมพ์เร็ว</h2>
+      <input id="iv-quick" placeholder="เช่น ซื้อ PTT 100 34.5" autocomplete="off" oninput="ivQuick()">
+      <p class="hint" style="margin:6px 0 0">ฝาก 50000 · โอน 20000 · ซื้อ PTT 100 34.5 · ขาย PTT 100 36 · ปันผล PTT 450<br>ซื้อกอง K-ESG 30000 12.34 esg · ขายกอง K-ESG 500 13.1 (หน่วย NAV)</p>
+      <div id="iv-qmsg" style="margin-top:6px;font-size:14px"></div>
+    </div>
+    <div class="card">
+      <h2 id="iv-title">บันทึกรายการลงทุน</h2>
+      <div class="grid3" id="iv-types"></div>
+      <div class="row"><div><label>วันที่</label><input type="date" id="iv-date" oninput="ivOnInput(event)"></div>
+        <div><label id="iv-acc-l">บัญชี</label><select id="iv-acc" onchange="ivOnInput(event)"></select></div></div>
+      <div id="iv-g-to"><label>โอนไปที่</label><select id="iv-to" onchange="ivOnInput(event)"></select></div>
+      <div id="iv-g-sym"><label id="iv-sym-l">ชื่อหุ้น</label><input id="iv-sym" list="iv-syms" autocapitalize="characters" autocomplete="off" oninput="ivOnInput(event)"><datalist id="iv-syms"></datalist></div>
+      <div id="iv-g-ftax"><label>ประเภทกองทุน</label><select id="iv-ftax" onchange="ivOnInput(event)"><option value="NONE">กองทุนทั่วไป</option><option value="THAIESG">ThaiESG / ThaiESGX (ลดหย่อนภาษี)</option><option value="RMF">RMF (ลดหย่อนภาษี)</option><option value="SSF">SSF</option></select></div>
+      <div id="iv-g-stock">
+        <div class="row"><div><label>จำนวนหุ้น</label><input id="iv-qty" inputmode="decimal" oninput="ivOnInput(event)"></div><div><label>ราคาต่อหุ้น</label><input id="iv-price" inputmode="decimal" oninput="ivOnInput(event)"></div></div>
+        <label>ค่าธรรมเนียม + VAT <a href="#" style="color:var(--pri)" onclick="invFeeManual=false;ivAutoFee();ivPreview();return false">(คำนวณใหม่)</a></label><input id="iv-fee" inputmode="decimal" oninput="ivOnInput(event)">
+      </div>
+      <div id="iv-g-fund">
+        <label id="iv-f-amt-l">จำนวนเงิน (บาท)</label><input id="iv-famt" inputmode="decimal" oninput="ivOnInput(event)">
+        <div class="row"><div><label>NAV ต่อหน่วย</label><input id="iv-nav" inputmode="decimal" oninput="ivOnInput(event)"></div><div><label>จำนวนหน่วย</label><input id="iv-units" inputmode="decimal" oninput="ivOnInput(event)"></div></div>
+        <p class="hint" style="margin:6px 0 0">ใส่ตามหนังสือยืนยันการซื้อขายของ บลจ. ได้เลย ถ้าไม่ใส่หน่วย ระบบคำนวณจากเงิน ÷ NAV</p>
+      </div>
+      <div id="iv-g-amt"><label id="iv-amt-l">จำนวนเงิน (บาท)</label><input id="iv-amt" class="amount" inputmode="decimal" placeholder="0.00" oninput="ivOnInput(event)"></div>
+      <div id="iv-g-cash"><label id="iv-cash-l">ตัดเงินจากบัญชี</label><select id="iv-cash" onchange="ivOnInput(event)"></select></div>
+      <label>หมายเหตุ</label><input id="iv-note" placeholder="ไม่บังคับ">
+      <div class="preview" id="iv-prev"></div>
+    </div>
+    <button class="btn block" onclick="ivSave()">บันทึก</button>
+    <button class="btn sec hidden" id="iv-cancel" style="width:100%;margin-top:8px" onclick="ivReset();ivSetType(invType)">ยกเลิกการแก้ไข</button>
+  </div>
+  <div id="inv-hold" class="hidden"></div>
+  <div id="inv-tx" class="hidden"></div>
+  <div id="inv-acc" class="hidden"></div>
+</section>
+
 <!-- ============ ตั้งค่า ============ -->
 <section class="page" id="p-set">
   <div class="card">
@@ -297,6 +365,10 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
     <div id="c-folder"></div>
     <p class="hint" id="c-last" style="margin-top:8px"></p>
     <div class="row" style="margin-top:8px"><button class="btn sec" onclick="sync()">🔄 ซิงก์ตอนนี้</button><button class="btn red" onclick="signOut()">ออกจากระบบ</button></div>
+  </div>
+  <div class="card">
+    <h2>🔒 ล็อกแอปด้วย PIN</h2>
+    <div id="c-pin"></div>
   </div>
   <div class="card">
     <h2>ข้อมูลบนหัวใบสำคัญจ่าย</h2>
@@ -334,7 +406,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
   <button data-p="p-list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>รายการจ่าย</button>
   <button data-p="p-sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>สรุป</button>
   <button data-p="p-tax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h8"/></svg>ภาษี</button>
-  <button data-p="p-set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>ตั้งค่า</button>
+  <button data-p="p-inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>ลงทุน</button>
 </nav>
 
 <div class="toast" id="toast"></div>
@@ -344,5 +416,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--tx)}
 <script src="tax.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="app.js"></script>
+<script src="invcalc.js"></script>
+<script src="invest.js"></script>
+<script src="pin.js"></script>
 </body>
 </html>

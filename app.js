@@ -106,7 +106,8 @@ function readAuthRedirect(){
   AUTH.tok = { access_token:h.get('access_token'), exp: now() + (Number(h.get('expires_in'))||3600)*1000 };
   return { ok:true };
 }
-function formDirty(){ return !!($('f-amount').value || $('i-amount').value || shots.rec.length || shots.slip.length || shots.inc.length); }
+function formDirty(){ return !!($('f-amount').value || $('i-amount').value || shots.rec.length || shots.slip.length || shots.inc.length
+  || ($('iv-quick')&&($('iv-quick').value||$('iv-amt').value||$('iv-qty').value||$('iv-famt').value||$('iv-units').value))); }
 function maybeReauth(){
   // ต่ออายุการเข้าสู่ระบบอัตโนมัติ (ทุก ~1 ชม.) เฉพาะตอนที่ยังไม่ได้กรอกฟอร์มค้างไว้
   if(AUTH.email && navigator.onLine && !AUTH.valid(10*60*1000) && !formDirty()) { signIn(AUTH.email); return true; }
@@ -161,7 +162,7 @@ async function folderFor(rec){
 }
 
 /* ===================== Sync ===================== */
-let syncing=false, syncErr='';
+let syncing=false, syncErr='', syncAgain=false, dirtySeq=0;
 function updSync(label){
   const el=$('sync'); if(!el) return;
   const p = Object.values(DB.records).filter(r=>(r.files||[]).some(f=>f.pending)||(r.pdf&&r.pdf.pending)).length;
@@ -179,9 +180,10 @@ function mergeRemote(remote){
   if(remote.settings && (remote.settings.updatedAt||0) > (DB.settings.updatedAt||0)) DB.settings = remote.settings;
   for(const [y,t] of Object.entries(remote.tax||{})) if(!DB.tax[y] || (t.updatedAt||0) > (DB.tax[y].updatedAt||0)) DB.tax[y]=t;
   for(const [k,v] of Object.entries(remote.folders||{})) if(!DB.folders[k]) DB.folders[k]=v;
+  if(remote.inv) mergeInv(remote.inv);
 }
 async function sync(){
-  if(syncing) return; if(!navigator.onLine || !AUTH.valid(60*1000)) { updSync(); return; }
+  if(syncing){ syncAgain=true; return; } if(!navigator.onLine || !AUTH.valid(60*1000)) { updSync(); return; }
   syncing=true; updSync('🔄 กำลังซิงก์…'); syncErr='';
   try{
     const root = await rootFolder();
@@ -208,18 +210,20 @@ async function sync(){
       }
     }
     DB.updatedAt = now(); DB.folders['#data'] = fid;
+    const seqAtSnap = dirtySeq;
     const body = new Blob([JSON.stringify(DB)],{type:'application/json'});
     if(fid) await dUpdate(fid, body);
     else { const up = await dUpload(body,'app-data.json',root,'application/json'); DB.folders['#data']=up.id; }
-    DB.dirty=false; DB.lastSync=now();
+    if(dirtySeq===seqAtSnap) DB.dirty=false; else syncAgain=true; // มีการแก้ไขระหว่างซิงก์ → ซิงก์ซ้ำ
+    DB.lastSync=now();
     await saveLocal();
     refreshCurrent();
   }catch(e){
     syncErr = e.message==='AUTH' ? '' : e.message;
     if(e.message==='AUTH') maybeReauth(); else console.warn(e);
-  }finally{ syncing=false; updSync(); }
+  }finally{ syncing=false; updSync(); if(syncAgain){ syncAgain=false; setTimeout(sync,300); } }
 }
-function markDirty(){ DB.dirty=true; }
+function markDirty(){ DB.dirty=true; dirtySeq++; }
 window.addEventListener('online', ()=>{ updSync(); if(!maybeReauth()) sync(); });
 window.addEventListener('offline', ()=>updSync());
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && AUTH.email){ if(!maybeReauth()) sync(); } });
@@ -384,7 +388,8 @@ function refreshCurrent(){
   if(CURRENT==='p-inc') renderIncList();
   if(CURRENT==='p-sum') renderSummary();
   if(CURRENT==='p-tax') loadTax();
-  if(CURRENT==='p-set') renderSettings();
+  if(CURRENT==='p-set') { renderSettings(); renderPinSettings(); }
+  if(CURRENT==='p-inv') renderInv();
 }
 function seg(id, onChange){
   const el=$(id);
@@ -406,7 +411,8 @@ function fillLists(){
   $('ownerName').textContent = s.owner || AUTH.email || CFG.APP_NAME;
   onCategory(); fillPayees();
 }
-function onCategory(){ const c=DB.settings.categories.find(x=>x.name===$('f-category').value); if(!c) return; purposeSeg.set(c.purpose==='ธุรกิจ'?'ธุรกิจ':'ส่วนตัว'); $('f-ded').value=c.ded||''; }
+function onCategory(){ const c=DB.settings.categories.find(x=>x.name===$('f-category').value); if(!c) return; purposeSeg.set(c.purpose==='ธุรกิจ'?'ธุรกิจ':'ส่วนตัว'); $('f-ded').value=c.ded||'';
+  if(['RMF','SSF','THAIESG'].includes(c.ded)) toast('ซื้อกองทุนแนะนำให้บันทึกที่หน้า "ลงทุน" แทน ระบบจะนำไปลดหย่อนให้เอง (ถ้าบันทึกทั้งสองที่จะนับซ้ำ)',5000); }
 function updateMethod(){
   if(!methodSeg) return;
   const m=methodSeg.get();
@@ -597,6 +603,9 @@ function loadTax(){
     if(r.kind==='exp'){ if(r.ded) auto[r.ded]=(auto[r.ded]||0)+r.amount; if(r.purpose==='ธุรกิจ') business+=r.amount; }
     else { if(r.sso) auto.SSO=(auto.SSO||0)+r.sso; if(r.pvd) auto.PVD=(auto.PVD||0)+r.pvd; }
   });
+  // ยอดซื้อกองทุนลดหย่อน (RMF / ThaiESG) จากหน้า "ลงทุน"
+  const fb=InvCalc.taxBuys(Object.values(INV().txs), y); TAX.fromInv=fb;
+  Object.entries(fb).forEach(([k,v])=>auto[k]=(auto[k]||0)+v);
   TAX.auto=auto; TAX.business=business; TAX.deductions=DB.settings.deductions;
   TAX.incomes=Object.values(DB.records).filter(r=>r.kind==='inc'&&r.status!=='ยกเลิก'&&inPeriod(r,y,0));
   const saved=DB.tax[y]; TAX.input=Object.assign(blankTax(), saved||{}); delete TAX.input.updatedAt;
@@ -628,7 +637,7 @@ function renderTaxForm(){
   $('t-expmethod').innerHTML=h;
   const f=inp.family; $('t-spouse').checked=!!f.spouse; ['child30','child60','parents','disabled'].forEach(k=>$('t-'+k).value=f[k]||0);
   $('t-ded').innerHTML='<tr><th>รายการ</th><th class="n">จากแอป</th><th class="n">เพิ่มเอง</th></tr>'+TAX.deductions.map(d=>`<tr><td>${esc(d.name)}<br><span class="hint">${d.cap!=null&&d.cap>0?'ไม่เกิน '+fmt0(d.cap):''}${d.pct!=null?' · '+Math.round(d.pct*100)+'% ของเงินได้':''}${d.cap===0?'ปีนี้ไม่มีมาตรการ (แก้ได้ในตั้งค่า)':''}</span></td>
-    <td class="n">${fmt0(TAX.auto[d.code]||0)}</td><td class="n" style="width:110px"><input inputmode="decimal" style="padding:7px;text-align:right" value="${inp.manual[d.code]||''}" oninput="TAX.input.manual['${d.code}']=+this.value||0;calc()"></td></tr>`).join('');
+    <td class="n">${fmt0(TAX.auto[d.code]||0)}${TAX.fromInv&&TAX.fromInv[d.code]?'<br><span class="hint">รวมกองทุน '+fmt0(TAX.fromInv[d.code])+'</span>':''}</td><td class="n" style="width:110px"><input inputmode="decimal" style="padding:7px;text-align:right" value="${inp.manual[d.code]||''}" oninput="TAX.input.manual['${d.code}']=+this.value||0;calc()"></td></tr>`).join('');
 }
 function addIncome(){ TAX.input.incomes.push({type:'40(1)',desc:'',amount:0,withholding:0}); renderTaxForm(); calc(); }
 function calc(){
@@ -710,7 +719,7 @@ async function signOut(){
   if(!confirm((p?`⚠️ มี ${p} รายการที่ยังไม่ได้ส่งไป Drive จะหายไปถ้าออกตอนนี้\n\n`:'')+'ออกจากระบบและลบข้อมูลในเครื่องนี้?\n(ข้อมูลที่ซิงก์แล้วยังอยู่ใน Google Drive ของคุณ)')) return;
   const t=AUTH.tok;
   if(t) try{ fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t.access_token),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}}); }catch(e){}
-  AUTH.tok=null; ['es_email','es_name','es_state','es_payees'].forEach(k=>localStorage.removeItem(k));
+  AUTH.tok=null; ['es_email','es_name','es_state','es_payees','es_pin'].forEach(k=>localStorage.removeItem(k));
   await idb.clear(); location.reload();
 }
 
@@ -745,6 +754,7 @@ async function start(){
 
   if(!AUTH.email){ $('login').style.display='flex'; return; }
   $('login').style.display='none';
+  pinInit();
   fillLists(); onDocType(); updateIncType(); renderShots(); updSync();
   if(!maybeReauth()) sync();
 }
