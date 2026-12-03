@@ -23,19 +23,28 @@
     const errors = [], out = [];
     const S = {};
     const accById = {}; accounts.forEach(a => accById[a.id] = a);
-    const st = id => S[id] || (S[id] = { id, cash: 0, deposit: 0, withdraw: 0, tin: 0, tout: 0, div: 0, fees: 0, realized: 0, hold: {} });
+    const st = id => S[id] || (S[id] = { id, cash: 0, deposit: 0, withdraw: 0, depTHB: 0, wdTHB: 0, tin: 0, tout: 0, div: 0, fees: 0, realized: 0, hold: {} });
     accounts.forEach(a => st(a.id));
     const list = (txs || []).filter(t => !t.deleted)
       .sort((a, b) => a.date === b.date ? (num(a.createdAt) - num(b.createdAt)) : a.date.localeCompare(b.date));
+    // สกุลเงินของบัญชี + อัตราแลกเปลี่ยนปัจจุบัน (บาทต่อ 1 USD) จาก prices.USDTHB หรืออัตราล่าสุดที่เคยใช้
+    const curOf = id => (accById[id] && accById[id].currency) || 'THB';
+    let usd = prices.USDTHB ? num(prices.USDTHB.price) : 0;
+    if (!(usd > 0)) list.forEach(t => { if (num(t.rate) > 0) usd = num(t.rate); });
+    const fx = c => c === 'USD' ? usd : 1;
 
     for (const t of list) {
       const A = st(t.account), C = st(t.cashAccount || t.account);
       const amt = num(t.amount), qty = num(t.qty), fee = num(t.fee);
       const r = Object.assign({}, t, { realized: null, warn: '' });
       switch (t.type) {
-        case 'DEPOSIT': A.cash += amt; A.deposit += amt; break;
-        case 'WITHDRAW': A.cash -= amt; A.withdraw += amt; break;
-        case 'TRANSFER': { const B = st(t.toAccount); A.cash -= amt; A.tout += amt; B.cash += amt; B.tin += amt; break; }
+        case 'DEPOSIT': A.cash += amt; A.deposit += amt; A.depTHB += amt * (curOf(t.account) === 'USD' ? (num(t.rate) || usd) : 1); break;
+        case 'WITHDRAW': A.cash -= amt; A.withdraw += amt; A.wdTHB += amt * (curOf(t.account) === 'USD' ? (num(t.rate) || usd) : 1); break;
+        case 'TRANSFER': {
+          // ต่างสกุลเงิน: amount = ยอดที่ออกจากต้นทาง, toAmount = ยอดที่เข้าปลายทาง (แลกเงิน)
+          const B = st(t.toAccount), got = num(t.toAmount) > 0 ? num(t.toAmount) : amt;
+          A.cash -= amt; A.tout += amt; B.cash += got; B.tin += got; break;
+        }
         case 'BUY': {
           const h = A.hold[t.symbol] || (A.hold[t.symbol] = { symbol: t.symbol, asset: t.asset || 'STOCK', fundTax: t.fundTax || 'NONE', qty: 0, cost: 0, lots: [] });
           if (t.fundTax && t.fundTax !== 'NONE') h.fundTax = t.fundTax;
@@ -92,25 +101,33 @@
         };
         holdings.push(x); return x;
       });
+      const cur = meta.currency || 'THB', k = fx(cur);
+      hs.forEach(x => { x.currency = cur; x.valueTHB = r2(x.value * k); x.unrealizedTHB = r2(x.unrealized * k); });
       return {
-        id: s.id, name: meta.name, kind: meta.kind,
+        id: s.id, name: meta.name, kind: meta.kind, currency: cur, fx: k,
+        depTHB: s.depTHB, wdTHB: s.wdTHB, totalTHB: r2((s.cash + mv) * k), cashTHB: r2(s.cash * k),
+        realizedTHB: r2(s.realized * k), divTHB: r2(s.div * k), feesTHB: r2(s.fees * k), unrealizedTHB: r2((mv - cost) * k), mvTHB: r2(mv * k),
         cash: r2(s.cash), marketValue: r2(mv), cost: r2(cost), total: r2(s.cash + mv),
         deposit: r2(s.deposit), withdraw: r2(s.withdraw), tin: r2(s.tin), tout: r2(s.tout),
         dividend: r2(s.div), fees: r2(s.fees), realized: r2(s.realized), unrealized: r2(mv - cost), holdings: hs
       };
     });
-    holdings.sort((a, b) => b.value - a.value);
+    holdings.sort((a, b) => b.valueTHB - a.valueTHB);
     const sum = (arr, k) => r2(arr.reduce((a, x) => a + x[k], 0));
     const by = asset => holdings.filter(h => h.asset === asset);
-    const netInvested = r2(sum(accs, 'deposit') - sum(accs, 'withdraw'));
-    const totalValue = sum(accs, 'total');
+    // ยอดรวมทั้งหมดเป็นบาท (บัญชี USD แปลงด้วยอัตราแลกเปลี่ยนปัจจุบัน)
+    const netInvested = r2(accs.reduce((a, x) => a + x.depTHB - x.wdTHB, 0));
+    const totalValue = sum(accs, 'totalTHB');
+    const usAcc = accs.filter(a => a.currency === 'USD');
     const totals = {
       totalValue, netInvested, pl: r2(totalValue - netInvested),
       plPct: netInvested > 0 ? (totalValue - netInvested) / netInvested * 100 : 0,
-      cash: sum(accs, 'cash'), marketValue: sum(accs, 'marketValue'), cost: sum(accs, 'cost'),
-      stockValue: sum(by('STOCK'), 'value'), fundValue: sum(by('FUND'), 'value'),
-      realized: sum(accs, 'realized'), unrealized: sum(accs, 'unrealized'), dividend: sum(accs, 'dividend'), fees: sum(accs, 'fees'),
-      deposit: sum(accs, 'deposit'), withdraw: sum(accs, 'withdraw')
+      cash: sum(accs, 'cashTHB'), marketValue: sum(accs, 'mvTHB'),
+      stockValue: sum(by('STOCK'), 'valueTHB'), fundValue: sum(by('FUND'), 'valueTHB'),
+      stockTH: sum(by('STOCK').filter(h => h.currency !== 'USD'), 'valueTHB'), stockUS: sum(by('STOCK').filter(h => h.currency === 'USD'), 'valueTHB'),
+      realized: sum(accs, 'realizedTHB'), unrealized: sum(accs, 'unrealizedTHB'), dividend: sum(accs, 'divTHB'), fees: sum(accs, 'feesTHB'),
+      realizedUSD: sum(usAcc, 'realized'), unrealizedUSD: sum(usAcc, 'unrealized'), usd, hasUSD: usAcc.length > 0,
+      deposit: r2(accs.reduce((a, x) => a + x.depTHB, 0)), withdraw: r2(accs.reduce((a, x) => a + x.wdTHB, 0))
     };
     return { errors, accounts: accs, holdings, totals, txs: out };
   }
@@ -127,7 +144,17 @@
     return o;
   }
 
-  const api = { compute, taxBuys, lockYears, FUND_TAX_LABEL };
+  /** ค่าธรรมเนียมซื้อขายตามที่ตั้งไว้ในบัญชี (สกุลเงินเดียวกับราคา)
+   * commission % · ขั้นต่ำ · ต่อหุ้น (ใช้เมื่อมูลค่า ≥ perShareMin และถูกกว่า %) · VAT 7% ถ้าเปิด */
+  function calcFee(acc, qty, price) {
+    const g = num(qty) * num(price); if (!(g > 0) || !acc) return 0;
+    let c = g * num(acc.commission) / 100;
+    if (num(acc.perShare) > 0 && g >= num(acc.perShareMin)) c = Math.min(c, num(qty) * num(acc.perShare));
+    c = Math.max(c, num(acc.minFee));
+    if (acc.vat !== false) c *= 1.07;
+    return r2(c);
+  }
+  const api = { compute, taxBuys, lockYears, calcFee, FUND_TAX_LABEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.InvCalc = api;
 })(this);

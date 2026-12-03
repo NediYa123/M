@@ -323,7 +323,7 @@ body.pin-on{overflow:hidden}
     <div class="card">
       <h2>⚡ พิมพ์เร็ว</h2>
       <input id="iv-quick" placeholder="เช่น ซื้อ PTT 100 34.5" autocomplete="off" oninput="ivQuick()">
-      <p class="hint" style="margin:6px 0 0">ฝาก 50000 · โอน 20000 · ซื้อ PTT 100 34.5 · ขาย PTT 100 36 · ปันผล PTT 450<br>ซื้อกอง K-ESG 30000 12.34 esg · ขายกอง K-ESG 500 13.1 (หน่วย NAV)</p>
+      <p class="hint" style="margin:6px 0 0">ฝาก 50000 · โอน 20000 · ซื้อ PTT 100 34.5 · ขาย PTT 100 36 · ปันผล PTT 450<br>ซื้อกอง K-ESG 30000 12.34 esg · ขายกอง K-ESG 500 13.1 (หน่วย NAV)<br>หุ้นสหรัฐ: แลก 10000 32.5 (บาท อัตรา) · ซื้อ us AAPL 2 190 · ขาย AAPL 1 $205</p>
       <div id="iv-qmsg" style="margin-top:6px;font-size:14px"></div>
     </div>
     <div class="card">
@@ -335,8 +335,8 @@ body.pin-on{overflow:hidden}
       <div id="iv-g-sym"><label id="iv-sym-l">ชื่อหุ้น</label><input id="iv-sym" list="iv-syms" autocapitalize="characters" autocomplete="off" oninput="ivOnInput(event)"><datalist id="iv-syms"></datalist></div>
       <div id="iv-g-ftax"><label>ประเภทกองทุน</label><select id="iv-ftax" onchange="ivOnInput(event)"><option value="NONE">กองทุนทั่วไป</option><option value="THAIESG">ThaiESG / ThaiESGX (ลดหย่อนภาษี)</option><option value="RMF">RMF (ลดหย่อนภาษี)</option><option value="SSF">SSF</option></select></div>
       <div id="iv-g-stock">
-        <div class="row"><div><label>จำนวนหุ้น</label><input id="iv-qty" inputmode="decimal" oninput="ivOnInput(event)"></div><div><label>ราคาต่อหุ้น</label><input id="iv-price" inputmode="decimal" oninput="ivOnInput(event)"></div></div>
-        <label>ค่าธรรมเนียม + VAT <a href="#" style="color:var(--pri)" onclick="invFeeManual=false;ivAutoFee();ivPreview();return false">(คำนวณใหม่)</a></label><input id="iv-fee" inputmode="decimal" oninput="ivOnInput(event)">
+        <div class="row"><div><label>จำนวนหุ้น</label><input id="iv-qty" inputmode="decimal" oninput="ivOnInput(event)"></div><div><label id="iv-price-l">ราคาต่อหุ้น</label><input id="iv-price" inputmode="decimal" oninput="ivOnInput(event)"></div></div>
+        <label>ค่าธรรมเนียม <span id="iv-fee-u"></span> <a href="#" style="color:var(--pri)" onclick="invFeeManual=false;ivAutoFee();ivPreview();return false">(คำนวณใหม่)</a></label><input id="iv-fee" inputmode="decimal" oninput="ivOnInput(event)">
       </div>
       <div id="iv-g-fund">
         <label id="iv-f-amt-l">จำนวนเงิน (บาท)</label><input id="iv-famt" inputmode="decimal" oninput="ivOnInput(event)">
@@ -344,6 +344,8 @@ body.pin-on{overflow:hidden}
         <p class="hint" style="margin:6px 0 0">ใส่ตามหนังสือยืนยันการซื้อขายของ บลจ. ได้เลย ถ้าไม่ใส่หน่วย ระบบคำนวณจากเงิน ÷ NAV</p>
       </div>
       <div id="iv-g-amt"><label id="iv-amt-l">จำนวนเงิน (บาท)</label><input id="iv-amt" class="amount" inputmode="decimal" placeholder="0.00" oninput="ivOnInput(event)"></div>
+      <div id="iv-g-fx" class="row"><div><label>อัตราแลกเปลี่ยน (฿/USD)</label><input id="iv-rate" inputmode="decimal" oninput="ivOnInput(event)"></div>
+        <div id="iv-g-toamt"><label id="iv-toamt-l">ได้รับ</label><input id="iv-toamt" inputmode="decimal" oninput="ivOnInput(event)"></div></div>
       <div id="iv-g-cash"><label id="iv-cash-l">ตัดเงินจากบัญชี</label><select id="iv-cash" onchange="ivOnInput(event)"></select></div>
       <label>หมายเหตุ</label><input id="iv-note" placeholder="ไม่บังคับ">
       <div class="preview" id="iv-prev"></div>
